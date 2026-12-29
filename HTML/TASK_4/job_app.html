@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Job Application Form</title>
+</head>
+<body bgcolor="lightgrey" align="center">
+    <h1>JOB APPLICATION FORM</h1>
+    <form method="post" enctype="multipart/form-data">
+        Full Name:
+        <input type="text" name="fullname">
+        <br><br>
+        Email:
+        <input type="email" name="email">
+        <br><br>
+        Phone Number:
+        <input type="number" name="phone">
+        <br><br>
+        Date of Birth:
+        <input type="date" name="dob">
+        <br><br>
+        Gender:
+        <input type="radio" name="gender" value="Male"> Male
+        <input type="radio" name="gender" value="Female"> Female
+        <input type="radio" name="gender" value="Other"> Other
+        <br><br>
+        Job Role:
+        <select name="jobrole">
+            <option>Software Developer</option>
+            <option>Web Developer</option>
+            <option>Cyber Security Analyst</option>
+            <option>Data Analyst</option>
+            <option>UI Designer</option>
+        </select>
+        <br><br>
+        Skills:
+        <br>
+        <input type="checkbox" name="skills" value="HTML"> HTML
+        <input type="checkbox" name="skills" value="CSS"> CSS
+        <input type="checkbox" name="skills" value="Java"> Java
+        <input type="checkbox" name="skills" value="Python"> Python
+        <br><br>
+        Resume:
+        <input type="file" name="resume" accept=".pdf,.doc,.docx">
+        <br><br>
+        Self Introduction:
+        <br>
+        <textarea name="introduction" rows="5" cols="40" placeholder="Tell us about yourself"></textarea>
+        <br><br>
+        <input type="submit" value="Submit">
+        <input type="reset" value="Reset">
+    </form>
+
+</body>
+</html>
