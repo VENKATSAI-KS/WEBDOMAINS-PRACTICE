@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wave — Free Music Streaming</title>
+<script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body class="bg-black text-white antialiased select-none" style="font-family:'Inter',system-ui,sans-serif">
+
+<!-- Fatal error overlay (visible only if boot fails) -->
+<div id="fatal" class="fixed inset-0 z-[100] bg-black/95 hidden items-center justify-center p-6">
+  <div class="max-w-lg w-full bg-[#242424] rounded-2xl p-6">
+    <h2 class="text-xl font-extrabold text-red-400">Something went wrong</h2>
+    <p class="text-sm text-neutral-400 mt-2" id="fatalMsg">Unknown error</p>
+    <button onclick="location.reload()" class="mt-5 bg-white text-black text-sm font-bold rounded-full px-5 py-2">Reload app</button>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div class="flex h-screen flex-col">
+
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- Sidebar -->
+    <aside class="hidden md:flex w-60 lg:w-64 shrink-0 flex-col bg-black px-3 py-3">
+      <div class="flex items-center gap-2 px-2 mb-4">
+        <img src="https://unpkg.com/lucide-static@1.44.0/icons/audio-waveform.svg" alt="" class="w-8 h-8 text-green-500">
+        <span class="font-extrabold text-xl tracking-tight">Wave</span>
+      </div>
+      <nav class="space-y-1 text-sm font-semibold">
+        <button data-action="navigate" data-target="home" class="nav-btn nav-home flex items-center gap-4 w-full px-3 py-2.5 rounded-md text-neutral-400 hover:text-white transition">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/home.svg" alt="" class="w-5 h-5"> Home
+        </button>
+        <button data-action="navigate" data-target="search" class="nav-btn nav-search flex items-center gap-4 w-full px-3 py-2.5 rounded-md text-neutral-400 hover:text-white transition">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/search.svg" alt="" class="w-5 h-5"> Search
+        </button>
+        <button data-action="navigate" data-target="library" class="nav-btn nav-library flex items-center gap-4 w-full px-3 py-2.5 rounded-md text-neutral-400 hover:text-white transition">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/library.svg" alt="" class="w-5 h-5"> Your Library
+        </button>
+      </nav>
+      <div class="mt-6 flex items-center justify-between px-2 mb-2">
+        <span class="text-xs font-bold uppercase tracking-widest text-neutral-500">Playlists</span>
+        <button data-action="create-playlist" class="text-neutral-400 hover:text-white transition" aria-label="Create playlist">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/plus.svg" alt="" class="w-4 h-4">
+        </button>
+      </div>
+      <div id="sidebarPlaylist" class="flex-1 overflow-y-auto space-y-1 text-sm font-medium pb-2"></div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 flex flex-col min-w-0 bg-[#121212] overflow-y-auto">
+      <div class="sticky top-0 z-20 flex items-center justify-between px-4 lg:px-6 py-3 bg-[#121212]/95 backdrop-blur">
+        <div class="flex items-center gap-3">
+          <button data-action="navigate" data-target="home" class="w-8 h-8 rounded-full bg-black/60 flex items-center justify-center hover:scale-105 transition" aria-label="Home">
+            <img src="https://unpkg.com/lucide-static@1.44.0/icons/arrow-left.svg" alt="" class="w-4 h-4">
+          </button>
+          <span class="text-sm font-semibold text-neutral-300 hidden sm:block">Free streaming · 9 languages · No ads</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="upgradeBtn" class="hidden sm:block text-xs font-bold text-black bg-white rounded-full px-4 py-1.5 hover:scale-105 transition">Get Premium</button>
+          <div class="flex items-center gap-2 bg-black/60 rounded-full py-1 pl-1 pr-3">
+            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center text-[10px] font-bold">W</div>
+            <span class="text-xs font-bold hidden sm:block">Listener</span>
+          </div>
+        </div>
+      </div>
+      <div id="view" class="px-4 lg:px-6 pb-10"></div>
+    </main>
+  </div>
+
+  <!-- Mobile nav -->
+  <div class="md:hidden flex items-center justify-around bg-black border-t border-neutral-800 py-2">
+    <button data-action="navigate" data-target="home" class="nav-btn nav-home mobile-nav flex flex-col items-center gap-1 text-neutral-400 text-[10px]">
+      <img src="https://unpkg.com/lucide-static@1.44.0/icons/home.svg" alt="" class="w-5 h-5"> Home
+    </button>
+    <button data-action="navigate" data-target="search" class="nav-btn nav-search mobile-nav flex flex-col items-center gap-1 text-neutral-400 text-[10px]">
+      <img src="https://unpkg.com/lucide-static@1.44.0/icons/search.svg" alt="" class="w-5 h-5"> Search
+    </button>
+    <button data-action="navigate" data-target="library" class="nav-btn nav-library mobile-nav flex flex-col items-center gap-1 text-neutral-400 text-[10px]">
+      <img src="https://unpkg.com/lucide-static@1.44.0/icons/library.svg" alt="" class="w-5 h-5"> Library
+    </button>
+  </div>
+
+  <!-- Player bar -->
+  <footer class="shrink-0 bg-[#181818] border-t border-neutral-800 px-3 lg:px-4 py-2.5 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <img id="nowCover" src="https://picsum.photos/seed/wave-placeholder/80/80" alt="Album art" class="w-12 h-12 lg:w-14 lg:h-14 rounded-md object-cover shadow-lg shrink-0">
+      <div class="min-w-0">
+        <p id="nowTitle" class="text-sm font-semibold truncate">Nothing playing</p>
+        <p id="nowArtist" class="text-xs text-neutral-400 truncate">Pick a song to start</p>
+      </div>
+      <button id="nowLike" data-action="like-current" class="ml-1 hidden sm:block text-neutral-400 hover:text-white transition shrink-0" aria-label="Like song">
+        <img src="https://unpkg.com/lucide-static@1.44.0/icons/heart.svg" alt="" class="w-4 h-4">
+      </button>
+    </div>
+    <div class="flex flex-col items-center gap-1.5 min-w-0">
+      <div class="flex items-center gap-4 lg:gap-5">
+        <button id="btnShuffle" class="control-btn text-neutral-400 hover:text-white transition" aria-label="Shuffle">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/shuffle.svg" alt="" class="w-4 h-4">
+        </button>
+        <button id="btnPrev" class="control-btn text-neutral-400 hover:text-white transition" aria-label="Previous">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/skip-back.svg" alt="" class="w-5 h-5">
+        </button>
+        <button id="btnPlay" class="w-9 h-9 lg:w-10 lg:h-10 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition shadow-lg" aria-label="Play or pause">
+          <img id="playIcon" src="https://unpkg.com/lucide-static@1.44.0/icons/play.svg" alt="" class="w-5 h-5 ml-0.5">
+        </button>
+        <button id="btnNext" class="control-btn text-neutral-400 hover:text-white transition" aria-label="Next">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/skip-forward.svg" alt="" class="w-5 h-5">
+        </button>
+        <button id="btnRepeat" class="control-btn text-neutral-400 hover:text-white transition" aria-label="Repeat">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/repeat.svg" alt="" class="w-4 h-4">
+        </button>
+        <button id="btnLyrics" class="control-btn text-neutral-400 hover:text-white transition" aria-label="Toggle lyrics">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/file-text.svg" alt="" class="w-4 h-4">
+        </button>
+      </div>
+      <div class="flex items-center gap-2 w-full max-w-md">
+        <span id="timeCur" class="text-[10px] text-neutral-400 w-9 text-right tabular-nums">0:00</span>
+        <input id="seek" type="range" min="0" max="1000" value="0" class="flex-1 accent-green-500 h-1 cursor-pointer" aria-label="Seek">
+        <span id="timeDur" class="text-[10px] text-neutral-400 w-9 tabular-nums">0:00</span>
+      </div>
+    </div>
+    <div class="hidden lg:flex items-center justify-end gap-2">
+      <button id="btnMute" class="control-btn text-neutral-400 hover:text-white transition" aria-label="Mute">
+        <img id="volIcon" src="https://unpkg.com/lucide-static@1.44.0/icons/volume-2.svg" alt="" class="w-5 h-5">
+      </button>
+      <input id="vol" type="range" min="0" max="1" step="0.01" value="0.8" class="w-24 accent-green-500 cursor-pointer" aria-label="Volume">
+    </div>
+  </footer>
+</div>
+
+<!-- Lyrics panel -->
+<div id="lyricsPanel" class="fixed inset-x-0 bottom-28 md:bottom-24 z-40 hidden">
+  <div class="mx-auto max-w-3xl bg-gradient-to-b from-black/95 via-[#121212]/95 to-[#181818]/95 backdrop-blur-xl border-t border-neutral-800 rounded-t-2xl shadow-[0_-10px_60px_rgba(0,0,0,.65)] p-5 max-h-[44vh] overflow-hidden flex flex-col">
+    <div class="flex items-center justify-between mb-3 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <img id="lyricCover" src="https://picsum.photos/seed/wave-placeholder/80/80" alt="" class="w-10 h-10 rounded-md object-cover shrink-0">
+        <div class="min-w-0">
+          <p id="lyricTitle" class="text-sm font-bold truncate">—</p>
+          <p id="lyricArtist" class="text-xs text-neutral-400 truncate">—</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="text-[10px] uppercase tracking-widest text-green-400 font-extrabold">Lyrics</span>
+        <button id="lyricClose" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition" aria-label="Close lyrics">
+          <img src="https://unpkg.com/lucide-static@1.44.0/icons/x.svg" alt="" class="w-4 h-4">
+        </button>
+      </div>
+    </div>
+    <div id="lyricBody" class="overflow-y-auto flex-1 pb-4 pr-1"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-36 md:bottom-28 left-1/2 -translate-x-1/2 bg-green-500 text-black text-sm font-bold px-4 py-2 rounded-full opacity-0 pointer-events-none transition-opacity duration-300 z-[80]">Add</div>
+
+<script>
+/* =====================================================================
+   WAVE v4 — free multilingual streaming demo
+   Fixes vs v3:
+     - Removed the 49-track metadata preload storm (caused network
+       saturation / frozen UI). Durations now load lazily with a
+       3-concurrent probe pool.
+     - Added fatal-error overlay + window.onerror so any boot error
+       is visible instead of a black screen.
+   ===================================================================== */
+(function boot() {
+"use strict";
+
+/* ---------- FATAL ERROR OVERLAY ---------- */
+function showFatal(err) {
+  var el = document.getElementById("fatal");
+  var msg = document.getElementById("fatalMsg");
+  if (el && msg) {
+    msg.textContent = (err && err.message) ? err.message : String(err);
+    el.classList.remove("hidden");
+    el.classList.add("flex");
+  }
+}
+window.onerror = function (msg) { showFatal(msg); };
+window.addEventListener("unhandledrejection", function (e) { showFatal(e.reason || "Unhandled promise rejection"); });
+
+/* ---------- DATA ---------- */
+var TONES = Array.from({ length: 17 }, function (_, i) {
+  return "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-" + (i + 1) + ".mp3";
+});
+var LANG_BADGE = {
+  "Telugu": "bg-orange-500/15 text-orange-300 border border-orange-500/20",
+  "Hindi": "bg-emerald-500/15 text-emerald-300 border border-emerald-500/20",
+  "Tamil": "bg-red-500/15 text-red-300 border border-red-500/20",
+  "English": "bg-blue-500/15 text-blue-300 border border-blue-500/20",
+  "Kannada": "bg-yellow-500/15 text-yellow-300 border border-yellow-500/20",
+  "Malayalam": "bg-teal-500/15 text-teal-300 border border-teal-500/20",
+  "Punjabi": "bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/20",
+  "Bengali": "bg-pink-500/15 text-pink-300 border border-pink-500/20",
+  "Marathi": "bg-indigo-500/15 text-indigo-300 border border-indigo-500/20",
+};
+var LANGS = Object.keys(LANG_BADGE);
+
+var EN = [
+  { id:1,  title:"Neon Skyline",   artist:"Aurora Waves",    album:"City Lights",    genre:"Electronic", lang:"English", cover:"https://picsum.photos/seed/neon-skyline/400/400",  src:TONES[0],  lyrics:["City lights ignite the dusk","Neon rivers paint the streets","Where the night begins to trust","Every heartbeat finds a beat","Neon skyline, hold me close"] },
+  { id:2,  title:"Golden Hour",     artist:"Luna Coast",      album:"Summer Evenings", genre:"Chill",     lang:"English", cover:"https://picsum.photos/seed/golden-hour/400/400",      src:TONES[1],  lyrics:["The golden hour spills like honey","Warm horizons, slow and sunny","Evening sings a quiet song","Where we waited all day long","Golden hour, stay a while"] },
+  { id:3,  title:"Midnight Drive",  artist:"Kaito",           album:"Night Roads",     genre:"Electronic", lang:"English", cover:"https://picsum.photos/seed/midnight-drive/400/400",   src:TONES[2],  lyrics:["Windows down, the world is sleeping","Empty roads, my heart is keeping","Midnight drive, the stars align","Every mile feels just like mine"] },
+  { id:4,  title:"Electric Dreams", artist:"Nova Pulse",       album:"Synth Nights",    genre:"Electronic", lang:"English", cover:"https://picsum.photos/seed/electric-dreams/400/400",  src:TONES[3],  lyrics:["Electric dreams on a silver screen","Sparks alive in the in-between","We dance in static, glowing bright","Charged all night, lost in light"] },
+  { id:5,  title:"Forest Whispers", artist:"Cedar & Moss",    album:"Nature Walks",    genre:"Focus",     lang:"English", cover:"https://picsum.photos/seed/forest-whispers/400/400",   src:TONES[4],  lyrics:["Forest whispers through the leaves","Moss and ferns and gentle breeze","Quiet trails and breathing trees","Nature hums its melodies"] },
+  { id:6,  title:"Ocean Eyes",      artist:"Marina Blue",     album:"Deep Waters",     genre:"Chill",     lang:"English", cover:"https://picsum.photos/seed/ocean-eyes/400/400",       src:TONES[5],  lyrics:["Ocean eyes, deep and blue","Tides of rain, they pull me through","Salt and spray on stone and sand","I keep falling where you stand"] },
+  { id:7,  title:"Velvet Sky",      artist:"Midnight Bloom",  album:"Quiet Hours",     genre:"Night",     lang:"English", cover:"https://picsum.photos/seed/velvet-sky/400/400",       src:TONES[6],  lyrics:["Velvet sky above the lane","Dusk arrives with purple stain","Softest silence, calm and true","Stars begin their nightly debut"] },
+  { id:8,  title:"Pulse",           artist:"Circuit Breakers", album:"High Voltage",   genre:"Rock",      lang:"English", cover:"https://picsum.photos/seed/pulse-circuit/400/400",      src:TONES[7],  lyrics:["Heartbeat pounding like a drum","Feel the bass, let it come","High voltage in the air","Move your body, feel the beat"] },
+  { id:9,  title:"Slow Motion",     artist:"Sully",           album:"Down Low",        genre:"R&B",       lang:"English", cover:"https://picsum.photos/seed/slow-motion/400/400",       src:TONES[8],  lyrics:["Slow motion hours, lazy grace","Summer haze across your face","Take it easy, take it low","Let the gentle rhythm flow"] },
+  { id:10, title:"Crystal Rain",    artist:"Aria",            album:"Mountain Air",    genre:"Monsoon",   lang:"English", cover:"https://picsum.photos/seed/crystal-rain/400/400",      src:TONES[9],  lyrics:["Crystal rain on window pane","Cool and clear, a soft refrain","Morning mist, a silver grey","Washes all the blues away"] },
+  { id:11, title:"Wildfire",        artist:"Blaze & Ember",   album:"Outlaw Country",  genre:"Country",   lang:"English", cover:"https://picsum.photos/seed/wildfire-blaze/400/400",     src:TONES[10], lyrics:["Wildfire burning through the pines","Blazing hearts, untamed minds","Smoke and amber, sparks that fly","We don't stop until the sky"] },
+  { id:12, title:"Paper Planes",    artist:"Atlas",           album:"Urban Stories",    genre:"Indie",     lang:"English", cover:"https://picsum.photos/seed/paper-planes/400/400",      src:TONES[11], lyrics:["Paper planes above the rooftops","Little wishes, little hop-stops","Carry dreams across the town","Never let the magic down"] },
+  { id:13, title:"Echoes",          artist:"Vanta",           album:"Dark Matter",     genre:"Night",     lang:"English", cover:"https://picsum.photos/seed/echoes-vanta/400/400",       src:TONES[12], lyrics:["Echoes in an empty hall","Calling back a faded call","Shadows linger, lights grow dim","Still I hear your distant hymn"] },
+  { id:14, title:"Sunset Blvd",     artist:"Holly Ray",       album:"LA Nights",       genre:"Pop",       lang:"English", cover:"https://picsum.photos/seed/sunset-blvd/400/400",       src:TONES[13], lyrics:["Sunset boulevard, golden rays","L.A. nights in a hazy haze","Palm trees sway, the city sighs","Under pastel painted skies"] },
+  { id:15, title:"Rising Tide",     artist:"Fathom",          album:"Flow State",      genre:"Motivational", lang:"English", cover:"https://picsum.photos/seed/rising-tide/400/400",   src:TONES[14], lyrics:["Rising tide, the ocean breathes","Carries hope through rolling seas","Find the current, learn to swim","New horizons call to him"] },
+  { id:16, title:"Starlight",       artist:"Nova Society",    album:"Galaxy",          genre:"Pop",       lang:"English", cover:"https://picsum.photos/seed/starlight/400/400",         src:TONES[15], lyrics:["Starlight scattered in your eyes","Galaxies in silent skies","Hold me near, don't let me go","Let the universe glow slow"] },
+  { id:17, title:"Dust & Gold",     artist:"Sawyer James",    album:"Desert Roads",    genre:"Country",   lang:"English", cover:"https://picsum.photos/seed/dust-gold/400/400",         src:TONES[16], lyrics:["Dust and gold on desert roads","Old guitars and heavy loads","Neon motels, tumbleweeds","Every mile a simple creed"] },
+];
+
+var MULTI = [
+  /* Telugu */
+  { id:101, title:"మనసే", artist:"Pranav Kumar", album:"Telugu Melodies", genre:"Romantic", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-manase/400/400", lyrics:["మనసే నీ కోసం తపించింది","నీ చూపుల వెలుగులో నా దారి వెతికింది","ప్రేమంటే ఇదేనా... మౌనంలో అరుపు","మనసే నీ కోసం తపించింది","నీ నవ్వుల వర్షంలో తడిసిన జ్ఞాపకం"] },
+  { id:102, title:"ఎదురు చూపుల", artist:"Sravani", album:"Telugu Melodies", genre:"Melody", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-eduruchoopula/400/400", lyrics:["ఎదురు చూపుల గడియారం","నీ కోసం నిలిచింది రోజుల తీరం","ఆశలను పెంచే సంధ్య వేళ","ఎదురు చూపుల గడియారం"] },
+  { id:103, title:"స్వాగతం", artist:"Aakash", album:"Telugu Festive", genre:"Folk", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-swagatam/400/400", lyrics:["స్వాగతం, స్వాగతం — మంచి మనసులకు","చేతులు కలిపే స్నేహ సుమాలకు","పండగ చప్పుళ్ళతో నిండిన పల్లె","స్వాగతం, స్వాగతం"] },
+  { id:104, title:"నీ చూపుల", artist:"Anjali", album:"Telugu Romance", genre:"Romantic", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-neechoopula/400/400", lyrics:["నీ చూపుల లోతుల్లో నేను కోల్పోయాను","నీ మాటల తీయదనంలో కరిగిపోయాను","ప్రేమలో పడటం అంటే ఇదేనా","నీ చూపుల లోతుల్లో"] },
+  { id:105, title:"గాలివాన", artist:"Ravi", album:"Telugu Energy", genre:"Dance", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-gaalivaana/400/400", lyrics:["గాలివాన వచ్చింది — నా గుండెలో","తుఫానులా విరుచుకుపడింది నీ చూపు","ఏ తీరం చేరని పడవలా","గాలివాన వచ్చింది"] },
+  { id:106, title:"ప్రేమ చాలు", artist:"Vaishnavi", album:"Telugu Romance", genre:"Romantic", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-premachaalu/400/400", lyrics:["ప్రేమ చాలు నాకు ఈ జన్మకు","నీ తోడు నాకు ఈ బతుకుకు","చెప్పలేని భావాలను పంచుకునే","ప్రేమ చాలు నాకు"] },
+  { id:107, title:"నీ కోసం", artist:"Tarun", album:"Telugu Nights", genre:"Melody", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-neekosam/400/400", lyrics:["నీ కోసం వేచి ఉన్నాను ఈ రాత్రి","నీ కోసం వెలిగించాను ఈ దీపం","చీకటి వెలుగై నీ సన్నిధిని చేరగా","నీ కోసం వేచి ఉన్నాను"] },
+  { id:108, title:"ఊరు పల్లె", artist:"Janaki", album:"Telugu Folk", genre:"Folk", lang:"Telugu", cover:"https://picsum.photos/seed/telugu-oorupalle/400/400", lyrics:["ఊరు పల్లె వూహల వల్లె","మట్టి మనుషులు మంచి గుండెలు","పంట పొలాల సిరి సంపదలు","ఊరు పల్లె వూహల వల్లె"] },
+  /* Hindi */
+  { id:111, title:"दिल की बातें", artist:"Arjun Malhotra", album:"Hindi Romance", genre:"Romantic", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-dilki/400/400", lyrics:["दिल की बातें होठों पे आईं","बिना कहे ही सब समझ आईं","तेरी नज़र में ऐसा जादू","दिल की बातें होठों पे आईं"] },
+  { id:112, title:"आसमान", artist:"Naina Sharma", album:"Hindi Uplift", genre:"Motivational", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-aasman/400/400", lyrics:["आसमान को छूने चलें","अपने सपनों के संग चलें","हर ऊँचाई हमारी हो","आसमान को छूने चलें"] },
+  { id:113, title:"चलते रहो", artist:"Kabir Khan", album:"Hindi Uplift", genre:"Motivational", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-chalte/400/400", lyrics:["चलते रहो, रुकना नहीं","आगे ही तो रास्ता है","हर गिरना एक सीख है","चलते रहो, रुकना नहीं"] },
+  { id:114, title:"मौसम", artist:"Riya Kapoor", album:"Hindi Seasons", genre:"Melody", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-mausam/400/400", lyrics:["मौसम बदला, बदली बातें","ठंडी हवाएँ, नर्मी की रातें","बादल झूमें, धरती गाए","मौसम बदला, बदली बातें"] },
+  { id:115, title:"रातें", artist:"Dev", album:"Hindi Nights", genre:"Night", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-raatein/400/400", lyrics:["रातें सुनहरी, चाँदनी प्यारी","तारों की महफ़िल, ये रात हमारी","खामोशियों में भी ढूँढे दोस्ती","रातें सुनहरी, चाँदनी प्यारी"] },
+  { id:116, title:"सफ़र", artist:"Priya Verma", album:"Hindi Journey", genre:"Motivational", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-safar/400/400", lyrics:["सफ़र अच्छा है ये ज़िंदगी का","हर मोड़ पे कुछ नया सीखा","दूर तक फैला है आसमान","सफ़र अच्छा है ये ज़िंदगी का"] },
+  { id:117, title:"बारिश", artist:"Sameer Joshi", album:"Hindi Monsoon", genre:"Monsoon", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-baarish/400/400", lyrics:["बारिश की बूँदें पत्तों पे गिरें","मिट्टी की खुशबू दिल को गिरें","सावन की रिमझिम ये धुन बने","बारिश की बूँदें पत्तों पे गिरें"] },
+  { id:118, title:"जश्न", artist:"Veer Singh", album:"Hindi Party", genre:"Dance", lang:"Hindi", cover:"https://picsum.photos/seed/hindi-jashn/400/400", lyrics:["जश्न का मौसम आया है","धड़कनें बजीं, दिल गाया है","रंगीनियाँ बिखरी हर ओर","जश्न का मौसम आया है"] },
+  /* Tamil */
+  { id:121, title:"காதல் கனவு", artist:"Karthik", album:"Tamil Romance", genre:"Romantic", lang:"Tamil", cover:"https://picsum.photos/seed/tamil-kaadhal/400/400", lyrics:["காதல் கனவு கண்களில் தோன்றுதே","மனதின் ஆழத்தில் இனிக்கும் பாடலே","உன் பார்வையில் தொலைந்தேன் நான்","காதல் கனவு கண்களில் தோன்றுதே"] },
+  { id:122, title:"மழை", artist:"Anitha", album:"Tamil Monsoon", genre:"Monsoon", lang:"Tamil", cover:"https://picsum.photos/seed/tamil-mazhai/400/400", lyrics:["மழைத் துளிகள் ஜன்னலில் விழுதே","மண் வாசனை மனதை நிறைக்குதே","சாரல் காற்றில் சுகம் தழுவுதே","மழைத் துளிகள் ஜன்னலில் விழுதே"] },
+  { id:123, title:"உன் நினைவுகள்", artist:"Vikram", album:"Tamil Nights", genre:"Night", lang:"Tamil", cover:"https://picsum.photos/seed/tamil-un/400/400", lyrics:["உன் நினைவுகள் மனதில் நிரம்பியது","விடியல் போலும் ஒளி கிடைத்தது","ஒவ்வொரு கணமும் ஒரு காவியம்","உன் நினைவுகள் மனதில் நிரம்பியது"] },
+  { id:124, title:"நடனம்", artist:"Divya", album:"Tamil Party", genre:"Dance", lang:"Tamil", cover:"https://picsum.photos/seed/tamil-nadanam/400/400", lyrics:["நடனம் நடனம் எங்கும் கொண்டாட்டம்","தாளம் தாளம் உள்ளம் துடிக்குது","இசையின் இன்பம் தலைமயக்கம்","நடனம் நடனம் எங்கும் கொண்டாட்டம்"] },
+  { id:125, title:"பூக்கள்", artist:"Harini", album:"Tamil Soft", genre:"Chill", lang:"Tamil", cover:"https://picsum.photos/seed/tamil-pookkal/400/400", lyrics:["பூக்கள் பூக்கள் புன்னகை பூக்கள்","காற்றில் மிதக்கும் கனவு வண்ணங்கள்","வசந்தம் வந்தது மனதில் மலர்ந்தது","பூக்கள் பூக்கள் புன்னகை பூக்கள்"] },
+  { id:126, title:"வானம்", artist:"Surya", album:"Tamil Nights", genre:"Night", lang:"Tamil", cover:"https://picsum.photos/seed/tamil-vaanam/400/400", lyrics:["வானம் வானம் விரிந்த வானம்","நட்சத்திரங்கள் நம் கதை சொல்லும்","நிலவு வெளிச்சம் வழி காட்டும்","வானம் வானம் விரிந்த வானம்"] },
+  /* Kannada */
+  { id:131, title:"ನಿನ್ನ ನಗು", artist:"Sanjana", album:"Kannada Romance", genre:"Romantic", lang:"Kannada", cover:"https://picsum.photos/seed/kannada-ninna/400/400", lyrics:["ನಿನ್ನ ನಗು ಬೆಳಕಿನ ಹೊಳೆ","ಮನಸಿನಲ್ಲಿ ಮಿಂಚುವ ಅಲೆಯ","ಈ ಸುಂದರ ಕ್ಷಣವೇ ಉಡುಗೊರೆ","ನಿನ್ನ ನಗು ಬೆಳಕಿನ ಹೊಳೆ"] },
+  { id:132, title:"ಕಾಡಿನ ಹಾಡು", artist:"Manjunath", album:"Kannada Folk", genre:"Folk", lang:"Kannada", cover:"https://picsum.photos/seed/kannada-kaadina/400/400", lyrics:["ಕಾಡಿನ ಹಾಡು ಕಿವಿಗೆ ಇಂಪು","ಜಲಪಾತದ ಸದ್ದಿನ ಝೇಂಕಾರ","ಹಕ್ಕಿಗಳ ಕೂಗು ಮುಂಜಾವಿನ","ಕಾಡಿನ ಹಾಡು ಕಿವಿಗೆ ಇಂಪು"] },
+  /* Malayalam */
+  { id:141, title:"മഴ പെയ്യുന്നു", artist:"Aparna", album:"Malayalam Monsoon", genre:"Monsoon", lang:"Malayalam", cover:"https://picsum.photos/seed/malayalam-mazha/400/400", lyrics:["മഴ പെയ്യുന്നു മണ്ണിന് വേണ്ടി","ഓർമ്മകൾ ഉണരുന്നു മനസ്സിൽ","തുള്ളികൾ നൃത്തം വെക്കുന്നു","മഴ പെയ്യുന്നു മണ്ണിന് വേണ്ടി"] },
+  { id:142, title:"നിലാവ്", artist:"Vishnu", album:"Malayalam Nights", genre:"Night", lang:"Malayalam", cover:"https://picsum.photos/seed/malayalam-nilavu/400/400", lyrics:["നിലാവ് പൊഴിയുന്നു തോട്ടങ്ങളിൽ","വെൺ്കിരണങ്ങൾ രാവിന്റെ കവിത","പാട്ടായി ഒഴുകുന്നു നിലാവ്","നിലാവ് പൊഴിയുന്നു തോട്ടങ്ങളിൽ"] },
+  /* Punjabi */
+  { id:151, title:"ਚੰਨ ਵਰਗੀ", artist:"Gurpreet", album:"Punjabi Romance", genre:"Romantic", lang:"Punjabi", cover:"https://picsum.photos/seed/punjabi-chann/400/400", lyrics:["ਚੰਨ ਵਰਗੀ ਤੇਰੀ ਚਮਕ","ਦਿਲ ਮੇਰਾ ਗਾਵੇ ਨਵਾਂ ਸੋਹਲਾ","ਤੇਰੇ ਨਾਲ ਬਿਤਾਉਣ ਹਰ ਪਲ","ਚੰਨ ਵਰਗੀ ਤੇਰੀ ਚਮਕ"] },
+  { id:152, title:"ਪੰਜਾਬੀ ਬੀਟ", artist:"Jass", album:"Punjabi Party", genre:"Dance", lang:"Punjabi", cover:"https://picsum.photos/seed/punjabi-beat/400/400", lyrics:["ਪੰਜਾਬੀ ਬੀਟ ਤੇ ਢੋਲ ਦੀ ਥਾਪ","ਭੰਗੜਾ ਪਾਉਣ ਸਾਰਿਆਂ ਦੀ ਚਾਅ","ਪਿੰਡ ਦੀ ਮਿੱਟੀ ਰੂਹ ਵਿੱਚ ਵੱਸੇ","ਪੰਜਾਬੀ ਬੀਟ ਤੇ ਢੋਲ ਦੀ ਥਾਪ"] },
+  /* Bengali */
+  { id:161, title:"মেঘ", artist:"Sreya", album:"Bengali Monsoon", genre:"Monsoon", lang:"Bengali", cover:"https://picsum.photos/seed/bengali-megh/400/400", lyrics:["মেঘের পালক ভেসে যায় আকাশে","স্বপ্নের নৌকা ভাসে চোখের পাতে","বাদলের গন্ধ মনের মাঝে","মেঘের পালক ভেসে যায় আকাশে"] },
+  { id:162, title:"জোনাকি", artist:"Rahul", album:"Bengali Nights", genre:"Night", lang:"Bengali", cover:"https://picsum.photos/seed/bengali-jonaki/400/400", lyrics:["জোনাকি আলোয় রাতের বাগান","তারা জ্বলে ওঠে স্বপ্নের গান","নিস্তব্ধ রাতে এক মায়ার খেলা","জোনাকি আলোয় রাতের বাগান"] },
+  /* Marathi */
+  { id:171, title:"पावसाची सर", artist:"Vaidehi", album:"Marathi Monsoon", genre:"Monsoon", lang:"Marathi", cover:"https://picsum.photos/seed/marathi-pavas/400/400", lyrics:["पावसाची सर येते धरतीला","मातीचा सुगंध दरवळतो","कोकिळ स्वरांनी गाते मन","पावसाची सर येते धरतीला"] },
+  { id:172, title:"तिथे", artist:"Aditya", album:"Marathi Romance", genre:"Romantic", lang:"Marathi", cover:"https://picsum.photos/seed/marathi-tithe/400/400", lyrics:["तिथे डोंगर रांगा, तिथे वाऱ्याची गाणी","तिथे प्रेमाची पालवी, लता वेलीची साथ","तिथे स्मृतींची कूपं, अनंत उद्गार","तिथे सर्वत्र सौंदर्य, तिथे सत्य तिथे प्रेम"] },
+];
+
+MULTI.forEach(function (s, i) { s.src = TONES[(i + 3) % TONES.length]; });
+
+var SONGS = EN.concat(MULTI);
+var SONG_BY_ID = {};
+SONGS.forEach(function (s) { SONG_BY_ID[s.id] = s; });
+var ALBUMS = [];
+var seenAlbums = {};
+SONGS.forEach(function (s) { if (!seenAlbums[s.album]) { seenAlbums[s.album] = true; ALBUMS.push(s); } });
+
+var PLAYLISTS = [
+  { id:"telugu",  name:"Telugu Hits",     desc:"మనసే to ఊరు పల్లె — 8 Telugu originals.", cover:"https://picsum.photos/seed/pl-telugu/400/400",  songs:[101,102,103,104,105,106,107,108] },
+  { id:"hindi",   name:"Hindi Top 10",    desc:"दिल की बातें, बारिश, जश्न & more.",       cover:"https://picsum.photos/seed/pl-hindi/400/400",   songs:[111,112,113,114,115,116,117,118] },
+  { id:"tamil",   name:"Tamil Melodies",  desc:"காதல் கனவு, மழை, பூக்கள் & more.",        cover:"https://picsum.photos/seed/pl-tamil/400/400",   songs:[121,122,123,124,125,126] },
+  { id:"south",   name:"South Indian Mix", desc:"Kannada · Malayalam · Tamil favourites.",     cover:"https://picsum.photos/seed/pl-south/400/400",   songs:[131,132,141,142,124,126] },
+  { id:"punjabi", name:"Punjabi Beats",   desc:"ਚੰਨ ਵਰਗੀ, ਪੰਜਾਬੀ ਬੀਟ & festive bangers.", cover:"https://picsum.photos/seed/pl-punjabi/400/400", songs:[151,152,111,118] },
+  { id:"bengali", name:"Bengali Gaan",    desc:"মেঘ, জোনাকি — gentle Bengali originals.",     cover:"https://picsum.photos/seed/pl-bengali/400/400", songs:[161,162] },
+  { id:"marathi", name:"Marathi Maza",    desc:"पावसाची सर, तिथे — Marathi originals.",      cover:"https://picsum.photos/seed/pl-marathi/400/400", songs:[171,172] },
+  { id:"chill",   name:"Chill Vibes",     desc:"Slow beats, warm tones, zero stress.",        cover:"https://picsum.photos/seed/chill-vibes/400/400",  songs:[2,6,7,9,5,12,114,125] },
+  { id:"voltage", name:"High Voltage",     desc:"Heavy energy for workouts & hype.",          cover:"https://picsum.photos/seed/high-voltage/400/400",  songs:[8,4,105,118,152,16,1,11] },
+  { id:"focus",   name:"Deep Focus",       desc:"Instrumental-friendly flow states.",         cover:"https://picsum.photos/seed/deep-focus/400/400",    songs:[10,15,5,9,3,14] },
+  { id:"road",    name:"Road Trip",        desc:"Open highway, volume up.",                  cover:"https://picsum.photos/seed/road-trip/400/400",     songs:[2,3,11,17,14,16,116,112] },
+  { id:"night",   name:"Late Night Drive", desc:"City lights after midnight.",               cover:"https://picsum.photos/seed/late-night/400/400",    songs:[1,3,7,13,16,6,115,123,126,142,162] },
+  { id:"coffee",  name:"Morning Coffee",   desc:"Gentle start, acoustic warmth.",            cover:"https://picsum.photos/seed/morning-coffee/400/400", songs:[17,12,2,5,10,7,114] },
+];
+var PL_BY_ID = {};
+PLAYLISTS.forEach(function (p) { PL_BY_ID[p.id] = p; });
+
+var GENRES = [
+  { name:"Chill", color:"from-sky-500 to-cyan-700" },
+  { name:"Electronic", color:"from-purple-500 to-fuchsia-700" },
+  { name:"Focus", color:"from-emerald-500 to-teal-700" },
+  { name:"Indie", color:"from-rose-500 to-pink-700" },
+  { name:"Rock", color:"from-red-500 to-orange-700" },
+  { name:"Pop", color:"from-pink-500 to-rose-700" },
+  { name:"Country", color:"from-amber-500 to-yellow-700" },
+  { name:"R&B", color:"from-indigo-500 to-blue-700" },
+  { name:"Melody", color:"from-cyan-500 to-blue-700" },
+  { name:"Romantic", color:"from-rose-500 to-red-700" },
+  { name:"Folk", color:"from-amber-500 to-orange-700" },
+  { name:"Dance", color:"from-fuchsia-500 to-purple-700" },
+  { name:"Motivational", color:"from-yellow-500 to-amber-700" },
+  { name:"Monsoon", color:"from-slate-500 to-cyan-800" },
+  { name:"Night", color:"from-violet-500 to-indigo-800" },
+];
+
+/* ---------- STATE ---------- */
+var state = {
+  view:"home", search:"", genre:null, langFilter:null,
+  results:[], relatedQueue:[],
+  queue:[], idx:-1, playing:false,
+  shuffle:false, repeat:"off", liked:{},
+};
+
+/* ---------- PERSISTENCE ---------- */
+var customPlaylists = [];
+function loadCustom() {
+  try { var raw = JSON.parse(localStorage.getItem("wave_playlists") || "[]"); customPlaylists = Array.isArray(raw) ? raw : []; }
+  catch (e) { customPlaylists = []; }
+}
+function saveCustom() { try { localStorage.setItem("wave_playlists", JSON.stringify(customPlaylists)); } catch (e) {} }
+function getPlaylist(id) { return PL_BY_ID[id] || customPlaylists.filter(function (p) { return p.id === id; })[0] || null; }
+function allPlaylists() { return customPlaylists.concat(PLAYLISTS); }
+function createPlaylist(name) {
+  var pl = { id:"custom-"+Date.now(), name:name.trim(), desc:"Your custom playlist",
+    cover:"https://picsum.photos/seed/pl-"+encodeURIComponent(name.trim())+"/400/400", songs:[] };
+  customPlaylists.unshift(pl); saveCustom(); return pl;
+}
+function deletePlaylistById(id) { customPlaylists = customPlaylists.filter(function (p) { return p.id !== id; }); saveCustom(); }
+function addToPlaylist(plId, songId) {
+  var pl = customPlaylists.filter(function (p) { return p.id === plId; })[0];
+  if (!pl || pl.songs.indexOf(songId) !== -1) return false;
+  pl.songs.push(songId); saveCustom(); return true;
+}
+function removeFromPlaylist(plId, songId) {
+  var pl = customPlaylists.filter(function (p) { return p.id === plId; })[0];
+  if (!pl) return;
+  pl.songs = pl.songs.filter(function (s) { return s !== songId; }); saveCustom();
+}
+function loadLiked() {
+  try { var raw = JSON.parse(localStorage.getItem("wave_liked") || "[]"); raw.forEach(function (id) { state.liked[Number(id)] = true; }); } catch (e) {}
+}
+function likedCount() { var n = 0; for (var k in state.liked) n++; return n; }
+function isLiked(id) { return !!state.liked[id]; }
+function saveLiked() { try { localStorage.setItem("wave_liked", JSON.stringify(Object.keys(state.liked))); } catch (e) {} }
+loadLiked(); loadCustom();
+
+/* ---------- AUDIO ---------- */
+var audio = new Audio();
+audio.volume = 0.8;
+var DUR = {};
+
+/* Lazy duration probe pool — max 3 concurrent, queue + pump */
+var durQueue = [];
+var durQueued = {};
+var durActive = 0;
+function queueDuration(songId) {
+  if (DUR[songId] !== undefined || durQueued[songId]) return;
+  durQueued[songId] = true;
+  durQueue.push(songId);
+  pumpDurations();
+}
+function pumpDurations() {
+  while (durActive < 3 && durQueue.length) {
+    var id = durQueue.shift();
+    durActive++;
+    var p = new Audio();
+    p.preload = "metadata";
+    p.src = SONG_BY_ID[id].src;
+    var done = function () { durActive--; pumpDurations(); };
+    p.addEventListener("loadedmetadata", function () {
+      DUR[id] = p.duration;
+      document.querySelectorAll('[data-dur="' + id + '"]').forEach(function (el) {
+        el.textContent = fmt(p.duration);
+      });
+      done();
+    });
+    p.addEventListener("error", function () { DUR[id] = 0; done(); });
+  }
+}
+
+function fmt(t) {
+  if (!isFinite(t)) return "0:00";
+  var m = Math.floor(t / 60), s = Math.floor(t % 60);
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function curSong() { return state.idx >= 0 ? state.queue[state.idx] : null; }
+
+/* ---------- CORE PLAYBACK ---------- */
+function playAt(index) {
+  if (index < 0 || index >= state.queue.length) return;
+  state.idx = index;
+  var song = state.queue[index];
+  audio.src = song.src;
+  audio.play().then(function () {
+    state.playing = true;
+    updatePlayerUI(); updateTrackRows();
+    if (lyricsOpen) buildLyrics();
+  }).catch(function () { toast("Couldn't play that track"); });
+}
+function togglePlay() {
+  if (state.queue.length === 0) return;
+  if (state.playing) { audio.pause(); state.playing = false; }
+  else {
+    if (audio.currentTime > 0 && audio.duration) audio.play();
+    else playAt(state.idx >= 0 ? state.idx : 0);
+  }
+  updatePlayerUI(); updateTrackRows();
+}
+function nextTrack(auto) {
+  if (state.queue.length === 0) return;
+  var next;
+  if (state.shuffle && state.queue.length > 1) {
+    do { next = Math.floor(Math.random() * state.queue.length); } while (next === state.idx);
+  } else {
+    next = state.idx + 1;
+    if (next >= state.queue.length) {
+      if (state.repeat === "all" || !auto) next = 0;
+      else { stopAtEnd(); return; }
+    }
+  }
+  playAt(next);
+}
+function prevTrack() {
+  if (state.queue.length === 0) return;
+  if (audio.currentTime > 3 || state.idx <= 0) { audio.currentTime = 0; return; }
+  playAt(state.idx - 1);
+}
+function stopAtEnd() {
+  state.playing = false; audio.pause(); audio.currentTime = 0;
+  updatePlayerUI(); updateTrackRows();
+}
+audio.addEventListener("ended", function () {
+  if (state.repeat === "one") { audio.currentTime = 0; audio.play(); }
+  else nextTrack(true);
+});
+audio.addEventListener("error", function () { toast("Playback error — check connection"); });
+
+/* ---------- LYRICS ---------- */
+var lyricsOpen = false;
+var lastLyricIdx = -1;
+function buildLyrics() {
+  var panel = document.getElementById("lyricsPanel");
+  var song = curSong();
+  if (!lyricsOpen || !song) { panel.classList.add("hidden"); return; }
+  panel.classList.remove("hidden");
+  document.getElementById("lyricCover").src = song.cover;
+  document.getElementById("lyricTitle").textContent = song.title;
+  document.getElementById("lyricArtist").textContent = song.artist + " · " + song.lang;
+  var lines = song.lyrics || ["(lyrics coming soon)"];
+  document.getElementById("lyricBody").innerHTML = lines.map(function (l) {
+    return '<p class="lyric-line text-center py-2.5 px-3 text-lg text-neutral-500 transition-all duration-300">' + escapeHtml(l) + "</p>";
+  }).join("");
+  lastLyricIdx = -1;
+}
+function currentLyricIdx() {
+  var song = curSong();
+  if (!song || !song.lyrics || !song.lyrics.length) return -1;
+  var dur = audio.duration || DUR[song.id] || 180;
+  var seg = dur / song.lyrics.length;
+  var idx = Math.floor(audio.currentTime / seg);
+  if (idx < 0) idx = 0;
+  if (idx > song.lyrics.length - 1) idx = song.lyrics.length - 1;
+  return idx;
+}
+function updateLyricsHighlight() {
+  if (!lyricsOpen) return;
+  var idx = currentLyricIdx();
+  if (idx === lastLyricIdx) return;
+  lastLyricIdx = idx;
+  var lines = document.getElementById("lyricBody").querySelectorAll(".lyric-line");
+  for (var i = 0; i < lines.length; i++) {
+    var active = i === idx;
+    lines[i].classList.toggle("text-white", active);
+    lines[i].classList.toggle("text-2xl", active);
+    lines[i].classList.toggle("font-extrabold", active);
+    lines[i].classList.toggle("text-neutral-500", !active);
+    lines[i].classList.toggle("text-lg", !active);
+  }
+  if (lines[idx]) lines[idx].scrollIntoView({ block:"center", behavior:"smooth" });
+}
+function toggleLyrics() {
+  lyricsOpen = !lyricsOpen;
+  if (lyricsOpen) { buildLyrics(); updateLyricsHighlight(); }
+  else document.getElementById("lyricsPanel").classList.add("hidden");
+}
+
+/* ---------- UI HELPERS ---------- */
+function $(id) { return document.getElementById(id); }
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, function (c) {
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
+function updatePlayerUI() {
+  var song = curSong();
+  if (song) {
+    $("nowCover").src = song.cover;
+    $("nowTitle").textContent = song.title;
+    $("nowArtist").textContent = song.artist;
+    var liked = isLiked(song.id);
+    $("nowLike").classList.toggle("text-green-500", liked);
+    $("nowLike").classList.toggle("text-neutral-400", !liked);
+  }
+  $("playIcon").src = state.playing
+    ? "https://unpkg.com/lucide-static@1.44.0/icons/pause.svg"
+    : "https://unpkg.com/lucide-static@1.44.0/icons/play.svg";
+  $("btnShuffle").classList.toggle("text-green-500", state.shuffle);
+  $("btnShuffle").classList.toggle("text-neutral-400", !state.shuffle);
+  $("btnRepeat").classList.toggle("text-green-500", state.repeat !== "off");
+  $("btnRepeat").classList.toggle("text-neutral-400", state.repeat === "off");
+  $("btnRepeat").querySelector("img").src = state.repeat === "one"
+    ? "https://unpkg.com/lucide-static@1.44.0/icons/repeat-1.svg"
+    : "https://unpkg.com/lucide-static@1.44.0/icons/repeat.svg";
+  var lb = $("btnLyrics");
+  lb.classList.toggle("text-green-500", lyricsOpen);
+  lb.classList.toggle("text-neutral-400", !lyricsOpen);
+}
+audio.addEventListener("loadedmetadata", function () { $("timeDur").textContent = fmt(audio.duration); $("seek").max = 1000; });
+audio.addEventListener("timeupdate", function () {
+  var d = audio.duration || 0;
+  $("timeCur").textContent = fmt(audio.currentTime);
+  if (d) $("seek").value = (audio.currentTime / d) * 1000;
+  updateLyricsHighlight();
+});
+audio.addEventListener("volumechange", function () {
+  var v = audio.volume;
+  $("vol").value = v;
+  $("volIcon").src = v === 0
+    ? "https://unpkg.com/lucide-static@1.44.0/icons/volume-x.svg"
+    : "https://unpkg.com/lucide-static@1.44.0/icons/volume-2.svg";
+});
+function updateTrackRows() {
+  var curId = state.idx >= 0 ? state.queue[state.idx].id : -1;
+  document.querySelectorAll(".track-row").forEach(function (row) {
+    var id = Number(row.dataset.id);
+    var active = id === curId && state.playing;
+    row.classList.toggle("bg-white/10", active);
+    var eq = row.querySelector(".eq"), idx = row.querySelector(".track-idx");
+    if (eq) eq.classList.toggle("hidden", !active);
+    if (idx) idx.classList.toggle("hidden", active);
+  });
+}
+
+/* ---------- RENDERERS ---------- */
+var view = $("view");
+
+function songRow(song, i, opts) {
+  opts = opts || {};
+  var liked = isLiked(song.id);
+  var showRemove = !!opts.showRemove;
+  var badge = '<span class="shrink-0 text-[10px] font-bold leading-none px-2 py-1 rounded-full ' + (LANG_BADGE[song.lang] || "") + '">' + song.lang + "</span>";
+  queueDuration(song.id);
+  return '<div class="track-row group grid grid-cols-[2rem_1fr_auto] md:grid-cols-[2rem_1fr_1fr_1fr_auto] items-center gap-3 px-3 py-2 rounded-md hover:bg-white/10 transition cursor-pointer" data-id="' + song.id + '" data-action="play-song">' +
+    '<span class="track-idx text-sm text-neutral-400 text-center">' + (i + 1) + "</span>" +
+    '<span class="eq hidden items-end justify-center gap-0.5 h-4" aria-hidden="true">' +
+      '<span class="w-1 bg-green-500 rounded-full animate-bounce" style="height:10px"></span>' +
+      '<span class="w-1 bg-green-500 rounded-full animate-bounce" style="height:16px;animation-delay:150ms"></span>' +
+      '<span class="w-1 bg-green-500 rounded-full animate-bounce" style="height:7px;animation-delay:300ms"></span>' +
+    "</span>" +
+    '<div class="flex items-center gap-3 min-w-0">' +
+      '<img src="' + song.cover + '" alt="" class="w-10 h-10 rounded object-cover shrink-0">' +
+      '<div class="min-w-0">' +
+        '<p class="text-sm font-medium truncate">' + escapeHtml(song.title) + "</p>" +
+        '<div class="flex items-center gap-2">' +
+          '<p class="text-xs text-neutral-400 truncate md:hidden">' + escapeHtml(song.artist) + "</p>" + badge +
+        "</div>" +
+      "</div>" +
+    "</div>" +
+    '<p class="text-sm text-neutral-400 truncate hidden md:block">' + escapeHtml(song.artist) + "</p>" +
+    '<p class="text-sm text-neutral-400 truncate hidden lg:block">' + escapeHtml(song.album) + "</p>" +
+    '<div class="flex items-center justify-end gap-2">' +
+      (showRemove
+        ? '<button data-action="remove-from-playlist" data-songid="' + song.id + '" class="text-neutral-400 hover:text-red-400 transition" aria-label="Remove"><img src="https://unpkg.com/lucide-static@1.44.0/icons/x.svg" alt="" class="w-4 h-4"></button>'
+        : '<button data-action="add-menu" data-songid="' + song.id + '" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 text-neutral-400 hover:text-white transition" aria-label="Add to playlist"><img src="https://unpkg.com/lucide-static@1.44.0/icons/list-plus.svg" alt="" class="w-4 h-4"></button>') +
+      '<button data-action="like" data-id="' + song.id + '" class="opacity-100 md:opacity-0 md:group-hover:opacity-100 transition" aria-label="Like">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/heart.svg" alt="" class="w-4 h-4 ' + (liked ? "text-green-500" : "text-neutral-400") + '"></button>' +
+      '<span class="text-sm text-neutral-400 tabular-nums" data-dur="' + song.id + '">' + (DUR[song.id] ? fmt(DUR[song.id]) : "--:--") + "</span>" +
+    "</div></div>";
+}
+function trackList(songs, opts) {
+  return '<div class="mt-4">' + songs.map(function (s, i) { return songRow(s, i, opts); }).join("") + "</div>";
+}
+
+function playlistCard(pl) {
+  var custom = pl.id.indexOf("custom-") === 0;
+  var subtitle = custom ? "Custom · " + pl.songs.length + " song" + (pl.songs.length === 1 ? "" : "s") : pl.desc;
+  return '<button data-action="open-playlist" data-id="' + pl.id + '" class="group bg-[#181818] hover:bg-neutral-800 rounded-lg p-3 text-left transition duration-300">' +
+    '<div class="relative">' +
+      '<img src="' + pl.cover + '" alt="" class="w-full aspect-square object-cover rounded-md shadow-lg">' +
+      '<div class="absolute bottom-2 right-2 w-10 h-10 rounded-full bg-green-500 flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/play.svg" alt="" class="w-4 h-4 text-black ml-0.5">' +
+      "</div>" +
+      (custom ? '<span class="absolute top-2 left-2 bg-black/60 backdrop-blur text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full">Custom</span>' : "") +
+    "</div>" +
+    '<p class="mt-3 text-sm font-bold truncate">' + escapeHtml(pl.name) + "</p>" +
+    '<p class="text-xs text-neutral-400 line-clamp-2 mt-0.5">' + escapeHtml(subtitle) + "</p></button>";
+}
+function albumCard(album) {
+  return '<button data-action="open-album" data-id="' + escapeHtml(album.album) + '" class="group bg-[#181818] hover:bg-neutral-800 rounded-lg p-3 text-left transition duration-300">' +
+    '<img src="' + album.cover + '" alt="" class="w-full aspect-square object-cover rounded-md shadow-lg">' +
+    '<p class="mt-3 text-sm font-bold truncate">' + escapeHtml(album.album) + "</p>" +
+    '<p class="text-xs text-neutral-400 truncate">' + escapeHtml(album.artist) + "</p></button>";
+}
+function hero() {
+  var h = new Date().getHours();
+  var greeting = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return '<div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-green-500 via-emerald-600 to-teal-700 p-6 lg:p-8 mb-8">' +
+    '<div class="relative z-10 max-w-lg">' +
+      '<p class="text-xs font-bold uppercase tracking-widest text-green-100">Free forever · No copyright</p>' +
+      '<h1 class="text-2xl lg:text-4xl font-extrabold mt-1">' + greeting + ' 🙌</h1>' +
+      '<p class="mt-2 text-sm text-green-50 opacity-90">49 original tracks across <span class="font-semibold">Telugu · Hindi · Tamil · English</span> and 5 more languages — 100% royalty-free audio, with synced lyrics.</p>' +
+      '<div class="mt-5 flex gap-3 flex-wrap">' +
+        '<button data-action="play-playlist" data-id="telugu" class="flex items-center gap-2 bg-black text-white rounded-full px-5 py-2 text-sm font-bold hover:scale-105 transition">' +
+          '<img src="https://unpkg.com/lucide-static@1.44.0/icons/play.svg" alt="" class="w-4 h-4"> Play Telugu Hits</button>' +
+        '<button data-action="navigate" data-target="search" class="flex items-center gap-2 bg-white/20 backdrop-blur text-white rounded-full px-5 py-2 text-sm font-bold hover:bg-white/30 transition">' +
+          '<img src="https://unpkg.com/lucide-static@1.44.0/icons/search.svg" alt="" class="w-4 h-4"> Search songs</button>' +
+      "</div>" +
+    "</div>" +
+    '<img src="https://picsum.photos/seed/wave-hero/400/400" alt="" class="absolute -right-8 -bottom-10 w-56 h-56 rounded-full object-cover opacity-40 blur-[2px] rotate-12 hidden sm:block">' +
+  "</div>";
+}
+
+/* ---------- VIEWS ---------- */
+function renderHome() {
+  state.view = "home"; state.param = null;
+  view.innerHTML = hero() +
+    '<h2 class="text-xl lg:text-2xl font-extrabold mb-4">Made for you</h2>' +
+    '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-10">' +
+      allPlaylists().map(playlistCard).join("") + "</div>" +
+    '<h2 class="text-xl lg:text-2xl font-extrabold mb-4">Popular albums</h2>' +
+    '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">' +
+      ALBUMS.slice(0, 12).map(albumCard).join("") + "</div>";
+}
+
+function renderLibrary() {
+  state.view = "library"; state.param = null;
+  var onlyLiked = SONGS.filter(function (s) { return isLiked(s.id); });
+  var customCards = customPlaylists.map(function (pl) {
+    return '<div class="relative group">' +
+      '<button data-action="open-playlist" data-id="' + pl.id + '" class="w-full bg-[#181818] hover:bg-neutral-800 rounded-lg p-3 text-left transition duration-300">' +
+        '<img src="' + pl.cover + '" alt="" class="w-full aspect-square object-cover rounded-md shadow-lg">' +
+        '<p class="mt-3 text-sm font-bold truncate">' + escapeHtml(pl.name) + "</p>" +
+        '<p class="text-xs text-neutral-400 truncate">Custom · ' + pl.songs.length + ' song' + (pl.songs.length === 1 ? "" : "s") + "</p>" +
+      "</button>" +
+      '<button data-action="delete-playlist" data-id="' + pl.id + '" class="absolute top-5 right-5 w-8 h-8 rounded-full bg-black/70 flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-red-600 transition" aria-label="Delete">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/trash-2.svg" alt="" class="w-3.5 h-3.5"></button>' +
+    "</div>";
+  }).join("");
+  view.innerHTML = '<div class="flex items-center justify-between mb-4">' +
+    '<h2 class="text-xl lg:text-2xl font-extrabold">Your Library</h2>' +
+    '<span class="text-xs text-neutral-400">' + onlyLiked.length + ' liked · ' + customPlaylists.length + ' custom · ' + SONGS.length + ' tracks</span></div>' +
+    '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 mb-10">' +
+      '<button data-action="create-playlist" class="aspect-square rounded-lg border-2 border-dashed border-neutral-700 flex flex-col items-center justify-center gap-2 text-neutral-400 hover:text-white hover:border-neutral-500 transition">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/plus.svg" alt="" class="w-8 h-8">' +
+        '<span class="text-sm font-bold">New playlist</span></button>' +
+      '<button data-action="open-liked" class="group relative bg-gradient-to-br from-purple-500 to-indigo-700 rounded-lg p-3 text-left transition hover:scale-[1.02]">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/heart.svg" alt="" class="w-14 h-14 text-white mb-3">' +
+        '<p class="font-bold text-sm">Liked Songs</p>' +
+        '<p class="text-xs text-white/70">' + onlyLiked.length + ' songs</p></button>' +
+      PLAYLISTS.map(playlistCard).join("") + customCards + "</div>" +
+    '<h2 class="text-xl font-extrabold mb-4">All songs (' + SONGS.length + ')</h2>' +
+    trackList(SONGS);
+}
+
+function renderPlaylist(plId) {
+  var pl = getPlaylist(plId);
+  if (!pl) return renderHome();
+  state.view = "playlist"; state.param = plId;
+  var custom = pl.id.indexOf("custom-") === 0;
+  var songs = pl.songs.map(function (id) { return SONG_BY_ID[id]; }).filter(Boolean);
+  var total = songs.reduce(function (a, s) { return a + (DUR[s.id] || 0); }, 0);
+  view.innerHTML =
+    '<div class="flex flex-col md:flex-row md:items-end gap-5 mb-6">' +
+      '<div class="relative shrink-0">' +
+        '<img src="' + pl.cover + '" alt="" class="w-40 h-40 lg:w-52 lg:h-52 rounded-lg shadow-2xl object-cover">' +
+        (custom ? '<button data-action="delete-playlist" data-id="' + pl.id + '" class="absolute top-2 right-2 w-9 h-9 rounded-full bg-black/70 flex items-center justify-center hover:bg-red-600 transition" aria-label="Delete">' +
+          '<img src="https://unpkg.com/lucide-static@1.44.0/icons/trash-2.svg" alt="" class="w-4 h-4"></button>' : "") +
+      "</div>" +
+      '<div class="min-w-0">' +
+        '<p class="text-xs font-bold uppercase tracking-widest text-neutral-400">' + (custom ? "Custom Playlist" : "Playlist") + "</p>" +
+        '<h1 class="text-3xl lg:text-5xl font-extrabold mt-1 truncate">' + escapeHtml(pl.name) + "</h1>" +
+        '<p class="text-sm text-neutral-400 mt-2">' + escapeHtml(pl.desc || "") + "</p>" +
+        '<p class="text-sm text-neutral-400 mt-1"><span class="text-white font-semibold">Wave</span> · ' + songs.length + ' songs · ' + fmt(total) + "</p>" +
+      "</div></div>" +
+    '<div class="flex items-center gap-4 mb-2">' +
+      '<button data-action="play-playlist" data-id="' + pl.id + '" class="w-14 h-14 rounded-full bg-green-500 flex items-center justify-center hover:scale-105 hover:bg-green-400 transition shadow-xl">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/play.svg" alt="" class="w-6 h-6 text-black ml-1"></button>' +
+      '<button data-action="shuffle-playlist" data-id="' + pl.id + '" class="text-neutral-400 hover:text-white transition" aria-label="Shuffle">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/shuffle.svg" alt="" class="w-6 h-6"></button>' +
+      (custom ? '<button data-action="add-songs" data-id="' + pl.id + '" class="flex items-center gap-2 text-sm font-bold text-neutral-300 hover:text-white transition">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/list-plus.svg" alt="" class="w-5 h-5"> Add songs</button>' : "") +
+    "</div>" +
+    (songs.length ? trackList(songs, { showRemove: custom }) :
+      '<div class="text-center py-16 text-neutral-500">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/music-2.svg" alt="" class="w-10 h-10 mx-auto opacity-40 mb-3">' +
+        '<p class="font-semibold">This playlist is empty</p>' +
+        '<p class="text-sm mb-4">Tap the ＋ on any track to add it here.</p>' +
+        (custom ? '<button data-action="add-songs" data-id="' + pl.id + '" class="inline-flex items-center gap-2 bg-white text-black rounded-full px-5 py-2 text-sm font-bold hover:scale-105 transition">' +
+          '<img src="https://unpkg.com/lucide-static@1.44.0/icons/list-plus.svg" alt="" class="w-4 h-4"> Add songs</button>' : "") +
+      "</div>");
+}
+
+function renderAlbum(albumName) {
+  var songs = SONGS.filter(function (s) { return s.album === albumName; });
+  if (!songs.length) return renderHome();
+  state.view = "album"; state.param = albumName;
+  var first = songs[0];
+  view.innerHTML =
+    '<div class="flex flex-col md:flex-row md:items-end gap-5 mb-6">' +
+      '<img src="' + first.cover + '" alt="" class="w-40 h-40 lg:w-52 lg:h-52 rounded-lg shadow-2xl object-cover shrink-0">' +
+      '<div class="min-w-0">' +
+        '<p class="text-xs font-bold uppercase tracking-widest text-neutral-400">Album</p>' +
+        '<h1 class="text-3xl lg:text-5xl font-extrabold mt-1">' + escapeHtml(albumName) + "</h1>" +
+        '<p class="text-sm text-neutral-400 mt-2">' + escapeHtml(first.artist) + ' · ' + songs.length + ' songs</p>' +
+      "</div></div>" +
+    '<div class="flex items-center gap-4 mb-2">' +
+      '<button data-action="play-album" data-id="' + escapeHtml(albumName) + '" class="w-14 h-14 rounded-full bg-green-500 flex items-center justify-center hover:scale-105 hover:bg-green-400 transition shadow-xl">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/play.svg" alt="" class="w-6 h-6 text-black ml-1"></button>' +
+    "</div>" + trackList(songs);
+}
+
+function renderLiked() {
+  state.view = "playlist"; state.param = "liked";
+  var songs = SONGS.filter(function (s) { return isLiked(s.id); });
+  view.innerHTML =
+    '<div class="flex flex-col md:flex-row md:items-end gap-5 mb-6">' +
+      '<div class="w-40 h-40 lg:w-52 lg:h-52 rounded-lg bg-gradient-to-br from-purple-500 to-indigo-700 flex items-center justify-center shadow-2xl">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/heart.svg" alt="" class="w-16 h-16 text-white"></div>' +
+      "<div>" +
+        '<p class="text-xs font-bold uppercase tracking-widest text-neutral-400">Playlist</p>' +
+        '<h1 class="text-3xl lg:text-5xl font-extrabold mt-1">Liked Songs</h1>' +
+        '<p class="text-sm text-neutral-400 mt-2"><span class="text-white font-semibold">Wave</span> · ' + songs.length + ' songs</p>' +
+      "</div></div>" +
+    (songs.length ? trackList(songs) :
+      '<div class="text-center py-16 text-neutral-500">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/heart.svg" alt="" class="w-10 h-10 mx-auto opacity-40 mb-3">' +
+        '<p class="font-semibold">No liked songs yet</p>' +
+        '<p class="text-sm">Tap the ♥ on any track to save it here.</p></div>');
+}
+
+/* ---------- SEARCH ---------- */
+function matchesQuery(s, q) {
+  if (state.langFilter && s.lang !== state.langFilter) return false;
+  if (!q) return true;
+  q = q.toLowerCase();
+  return s.title.toLowerCase().indexOf(q) !== -1 || s.artist.toLowerCase().indexOf(q) !== -1 ||
+         s.album.toLowerCase().indexOf(q) !== -1 || s.genre.toLowerCase().indexOf(q) !== -1 ||
+         s.lang.toLowerCase().indexOf(q) !== -1;
+}
+function relatedSuggestions(hits) {
+  var langs = {}, genres = {}, artists = {};
+  hits.forEach(function (s) { langs[s.lang] = true; genres[s.genre] = true; artists[s.artist] = true; });
+  var scored = [];
+  SONGS.forEach(function (s) {
+    if (hits.indexOf(s) !== -1) return;
+    if (langs[s.lang] || genres[s.genre] || artists[s.artist]) {
+      var score = (artists[s.artist] ? 3 : 0) + (langs[s.lang] ? 2 : 0) + (genres[s.genre] ? 1 : 0);
+      scored.push({ song: s, score: score,
+        reason: artists[s.artist] ? "Same artist" : langs[s.lang] ? "Same language" : "Same mood" });
+    }
+  });
+  scored.sort(function (a, b) { return b.score - a.score; });
+  return scored.slice(0, 8);
+}
+function applySearch() {
+  var q = state.search.trim();
+  var base = SONGS.filter(function (s) { return matchesQuery(s, q); });
+  state.results = base;
+  state.relatedQueue = [];
+  var box = $("searchResults");
+  if (!box) return;
+  if (q) {
+    if (base.length) {
+      var rel = relatedSuggestions(base);
+      state.relatedQueue = rel.map(function (r) { return r.song; });
+      var html = '<h2 class="text-lg font-extrabold mb-1">Results for “' + escapeHtml(q) + '” <span class="text-xs text-neutral-400 font-medium">(' + base.length + ')</span></h2>' + trackList(base);
+      if (rel.length) {
+        html += '<div class="mt-10"><h3 class="text-lg font-extrabold mb-4">Similar songs you might like</h3>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">' +
+          rel.map(function (r, i) {
+            return '<button data-action="play-related" data-idx="' + i + '" class="group bg-[#181818] hover:bg-neutral-800 rounded-lg p-3 text-left transition duration-300">' +
+              '<div class="relative">' +
+                '<img src="' + r.song.cover + '" alt="" class="w-full aspect-square object-cover rounded-md shadow-lg">' +
+                '<div class="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-green-500 flex items-center justify-center opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300">' +
+                  '<img src="https://unpkg.com/lucide-static@1.44.0/icons/play.svg" alt="" class="w-3.5 h-3.5 text-black ml-0.5"></div>' +
+              "</div>" +
+              '<p class="mt-2 text-sm font-bold truncate">' + escapeHtml(r.song.title) + "</p>" +
+              '<p class="text-xs text-neutral-400 truncate">' + escapeHtml(r.song.artist) + "</p>" +
+              '<span class="inline-block mt-2 text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-green-500/15 text-green-300">' + r.reason + "</span>" +
+            "</button>";
+          }).join("") + "</div></div>";
+      }
+      box.innerHTML = html;
+    } else {
+      box.innerHTML = '<p class="text-neutral-500 py-10 text-center">No matches for “' + escapeHtml(q) + '” — try a language, artist, or mood.</p>';
+    }
+  } else if (state.langFilter) {
+    box.innerHTML = '<h2 class="text-lg font-extrabold mb-1">' + state.langFilter + ' tracks</h2>' + trackList(base);
+  } else {
+    box.innerHTML = "";
+  }
+  updateTrackRows();
+}
+function renderSearch() {
+  state.view = "search";
+  var chip = function (lang) {
+    var on = state.langFilter === lang;
+    return '<button data-action="lang-filter" data-lang="' + (lang || "") + '" class="px-3.5 py-1.5 rounded-full text-xs font-bold transition ' +
+      (on ? "bg-green-500 text-black" : "bg-white/10 text-neutral-300 hover:bg-white/20") + '">' + (lang || "All") + "</button>";
+  };
+  view.innerHTML =
+    '<div class="relative max-w-xl mb-3">' +
+      '<img src="https://unpkg.com/lucide-static@1.44.0/icons/search.svg" alt="" class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-neutral-500">' +
+      '<input id="searchInput" type="text" value="' + escapeHtml(state.search) + '" placeholder="Search Telugu, Hindi, Tamil, English, artists, moods…"' +
+        ' class="w-full bg-white text-black rounded-full pl-12 pr-5 py-3 text-sm font-medium outline-none placeholder:text-neutral-500">' +
+    "</div>" +
+    '<div class="flex flex-wrap gap-2 mb-5">' + chip("") + LANGS.map(chip).join("") + "</div>" +
+    '<div id="searchResults"></div>' +
+    '<h2 class="text-xl font-extrabold mb-4">Browse all</h2>' +
+    '<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">' +
+      GENRES.map(function (g) {
+        return '<button data-action="genre" data-genre="' + g.name + '" class="relative overflow-hidden rounded-lg aspect-square p-4 text-left font-extrabold text-lg bg-gradient-to-br ' + g.color + ' hover:scale-[1.02] transition">' +
+          g.name +
+          '<img src="https://picsum.photos/seed/genre-' + g.name.toLowerCase() + '/200/200" alt="" class="absolute -right-4 -bottom-4 w-24 h-24 rounded rotate-12 opacity-40"></button>';
+      }).join("") + "</div>";
+  var input = $("searchInput");
+  input.focus();
+  input.addEventListener("input", function () { state.search = input.value.trim(); applySearch(); });
+  applySearch();
+}
+
+/* ---------- RENDER DISPATCHER ---------- */
+function render() {
+  switch (state.view) {
+    case "home": renderHome(); break;
+    case "search": renderSearch(); break;
+    case "library": renderLibrary(); break;
+    case "playlist": state.param === "liked" ? renderLiked() : renderPlaylist(state.param); break;
+    case "album": renderAlbum(state.param); break;
+    default: renderHome();
+  }
+  updateNav(); updatePlayerUI(); updateTrackRows(); renderSidebarPlaylists();
+}
+
+/* ---------- NAV ---------- */
+function updateNav() {
+  var active = state.view === "home" || state.view === "search" || state.view === "library" ? state.view : "home";
+  document.querySelectorAll(".nav-btn").forEach(function (b) {
+    var on = b.dataset.target === active;
+    b.classList.toggle("text-white", on);
+    b.classList.toggle("text-neutral-400", !on);
+    var img = b.querySelector("img");
+    if (img) img.classList.toggle("text-green-500", on);
+  });
+}
+function renderSidebarPlaylists() {
+  var list = customPlaylists.concat(PLAYLISTS);
+  var html = list.map(function (pl) {
+    return '<button data-action="open-playlist" data-id="' + pl.id + '" class="flex items-center gap-3 w-full px-2 py-1.5 rounded hover:bg-white/5 transition">' +
+      '<img src="' + pl.cover + '" alt="" class="w-10 h-10 rounded object-cover shrink-0">' +
+      '<div class="min-w-0 text-left">' +
+        '<p class="text-sm font-medium truncate">' + escapeHtml(pl.name) + "</p>" +
+        '<p class="text-xs text-neutral-500 truncate">' + (pl.id.indexOf("custom-") === 0 ? "Custom playlist" : "Playlist · Wave") + "</p>" +
+      "</div></button>";
+  }).join("");
+  html += '<button data-action="open-liked" class="flex items-center gap-3 w-full px-2 py-1.5 rounded hover:bg-white/5 transition">' +
+    '<div class="w-10 h-10 rounded bg-gradient-to-br from-purple-500 to-indigo-700 flex items-center justify-center shrink-0">' +
+      '<img src="https://unpkg.com/lucide-static@1.44.0/icons/heart.svg" alt="" class="w-5 h-5 text-white"></div>' +
+    '<div class="min-w-0 text-left">' +
+      '<p class="text-sm font-medium truncate">Liked Songs</p>' +
+      '<p class="text-xs text-neutral-500 truncate">Playlist · ' + likedCount() + ' songs</p>' +
+    "</div></button>";
+  var el = $("sidebarPlaylist");
+  if (el) el.innerHTML = html;
+}
+
+/* ---------- MODALS ---------- */
+var modalEl = null;
+function closeModal() { if (modalEl) { modalEl.remove(); modalEl = null; } }
+function openCreateModal(onCreated) {
+  closeModal();
+  var m = document.createElement("div");
+  m.className = "fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4";
+  m.innerHTML = '<div class="bg-[#242424] rounded-2xl p-6 w-full max-w-sm shadow-2xl">' +
+    '<h3 class="text-xl font-extrabold mb-1">Create playlist</h3>' +
+    '<p class="text-sm text-neutral-400 mb-4">Give your playlist a name — it will be saved in your browser.</p>' +
+    '<input id="newPlInput" type="text" maxlength="40" placeholder="My playlist" autocomplete="off"' +
+    ' class="w-full bg-black/40 border border-neutral-700 focus:border-green-500 outline-none rounded-lg px-4 py-2.5 text-sm font-medium">' +
+    '<div class="flex justify-end gap-3 mt-5">' +
+      '<button class="cancel-btn text-sm font-bold text-neutral-400 hover:text-white px-4 py-2 rounded-full">Cancel</button>' +
+      '<button class="confirm-btn bg-green-500 hover:bg-green-400 text-black text-sm font-bold px-5 py-2 rounded-full disabled:opacity-40 transition" disabled>Create</button>' +
+    "</div></div>";
+  document.body.appendChild(m); modalEl = m;
+  var input = m.querySelector("#newPlInput");
+  var confirmBtn = m.querySelector(".confirm-btn");
+  input.focus();
+  input.addEventListener("input", function () { confirmBtn.disabled = !input.value.trim(); });
+  var submit = function () {
+    var name = input.value.trim();
+    if (!name) return;
+    var pl = createPlaylist(name);
+    closeModal();
+    if (onCreated) onCreated(pl);
+    else { state.view = "playlist"; state.param = pl.id; render(); toast("Created “" + pl.name + "” 🎉"); }
+  };
+  confirmBtn.addEventListener("click", submit);
+  input.addEventListener("keydown", function (e) { if (e.key === "Enter") submit(); });
+  m.querySelector(".cancel-btn").addEventListener("click", closeModal);
+  m.addEventListener("mousedown", function (e) { if (e.target === m) closeModal(); });
+}
+function openConfirmModal(message, onConfirm) {
+  closeModal();
+  var m = document.createElement("div");
+  m.className = "fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4";
+  m.innerHTML = '<div class="bg-[#242424] rounded-2xl p-6 w-full max-w-sm shadow-2xl">' +
+    '<h3 class="text-lg font-extrabold mb-2">Are you sure?</h3>' +
+    '<p class="text-sm text-neutral-400 mb-5">' + escapeHtml(message) + "</p>" +
+    '<div class="flex justify-end gap-3">' +
+      '<button class="cancel-btn text-sm font-bold text-neutral-400 hover:text-white px-4 py-2 rounded-full">Cancel</button>' +
+      '<button class="confirm-btn bg-red-600 hover:bg-red-500 text-white text-sm font-bold px-5 py-2 rounded-full transition">Delete</button>' +
+    "</div></div>";
+  document.body.appendChild(m); modalEl = m;
+  m.querySelector(".confirm-btn").addEventListener("click", function () { closeModal(); onConfirm(); });
+  m.querySelector(".cancel-btn").addEventListener("click", closeModal);
+  m.addEventListener("mousedown", function (e) { if (e.target === m) closeModal(); });
+}
+function openAddSongsModal(plId) {
+  var pl = getPlaylist(plId);
+  if (!pl) return;
+  closeModal();
+  var available = SONGS.filter(function (s) { return pl.songs.indexOf(s.id) === -1; });
+  var sel = {};
+  var m = document.createElement("div");
+  m.className = "fixed inset-0 z-[70] bg-black/60 flex items-center justify-center p-4";
+  m.innerHTML = '<div class="bg-[#242424] rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[80vh]">' +
+    '<div class="p-5 pb-3 flex items-start justify-between border-b border-neutral-700/60">' +
+      "<div>" +
+        '<h3 class="text-xl font-extrabold">Add songs</h3>' +
+        '<p class="text-sm text-neutral-400 mt-0.5">to “' + escapeHtml(pl.name) + '” — select tracks below</p>' +
+      "</div>" +
+      '<button class="cancel-btn text-neutral-400 hover:text-white" aria-label="Close">' +
+        '<img src="https://unpkg.com/lucide-static@1.44.0/icons/x.svg" alt="" class="w-5 h-5"></button>' +
+    "</div>" +
+    '<div class="overflow-y-auto p-2 flex-1">' +
+      (available.length ? available.map(function (s) {
+        return '<label class="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white/5 cursor-pointer">' +
+          '<input type="checkbox" value="' + s.id + '" class="w-4 h-4 accent-green-500">' +
+          '<img src="' + s.cover + '" alt="" class="w-9 h-9 rounded object-cover">' +
+          '<span class="min-w-0 flex-1">' +
+            '<span class="block text-sm font-medium truncate">' + escapeHtml(s.title) + "</span>" +
+            '<span class="block text-xs text-neutral-400 truncate">' + escapeHtml(s.artist) + ' · ' + s.lang + "</span>" +
+          "</span>" +
+          '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ' + (LANG_BADGE[s.lang] || "") + '">' + s.lang + "</span>" +
+        "</label>";
+      }).join("") : '<p class="text-center text-neutral-500 py-8 text-sm">All tracks are already in this playlist.</p>') +
+    "</div>" +
+    '<div class="p-4 border-t border-neutral-700/60 flex justify-between items-center">' +
+      '<span class="text-xs text-neutral-400" id="selCount">0 selected</span>' +
+      '<div class="flex gap-3">' +
+        '<button class="cancel-btn text-sm font-bold text-neutral-400 hover:text-white px-4 py-2 rounded-full">Cancel</button>' +
+        '<button class="confirm-btn bg-green-500 hover:bg-green-400 text-black text-sm font-bold px-5 py-2 rounded-full disabled:opacity-40 transition" disabled>Add selected</button>' +
+      "</div></div></div>";
+  document.body.appendChild(m); modalEl = m;
+  var boxes = [].slice.call(m.querySelectorAll('input[type="checkbox"]'));
+  var count = m.querySelector("#selCount");
+  var confirmBtn = m.querySelector(".confirm-btn");
+  var update = function () {
+    var n = 0;
+    boxes.forEach(function (b) { if (b.checked) { sel[b.value] = true; n++; } else delete sel[b.value]; });
+    count.textContent = n + " selected";
+    confirmBtn.disabled = n === 0;
+  };
+  boxes.forEach(function (b) { b.addEventListener("change", update); });
+  confirmBtn.addEventListener("click", function () {
+    Object.keys(sel).forEach(function (id) { addToPlaylist(plId, Number(id)); });
+    closeModal(); render();
+    toast("Added " + Object.keys(sel).length + " songs to “" + pl.name + "” 🎵");
+  });
+  m.querySelectorAll(".cancel-btn").forEach(function (b) { b.addEventListener("click", closeModal); });
+  m.addEventListener("mousedown", function (e) { if (e.target === m) closeModal(); });
+}
+
+/* ---------- ADD-TO-PLAYLIST MENU ---------- */
+var addMenuEl = null;
+function closeAddMenu() { if (addMenuEl) { addMenuEl.remove(); addMenuEl = null; } }
+function openAddMenu(btn, songId) {
+  closeAddMenu();
+  var song = SONG_BY_ID[songId];
+  if (!song) return;
+  var rect = btn.getBoundingClientRect();
+  var menu = document.createElement("div");
+  menu.className = "fixed z-[60] bg-[#282828] border border-neutral-700 rounded-xl shadow-2xl py-1.5 text-sm min-w-[210px] max-w-[270px]";
+  menu.style.top = Math.min(rect.bottom + 6, window.innerHeight - 340) + "px";
+  menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 230)) + "px";
+  var html = '<div class="px-3 pb-1.5 pt-1 text-xs text-neutral-400">Add “' + escapeHtml(song.title) + '” to…</div>' +
+    '<button data-plitem="__new" class="flex items-center gap-2.5 w-full px-3 py-2 hover:bg-white/10 text-left">' +
+      '<img src="https://unpkg.com/lucide-static@1.44.0/icons/plus.svg" alt="" class="w-4 h-4 text-green-500">' +
+      '<span class="font-semibold">New playlist…</span></button>' +
+    '<div class="h-px bg-neutral-700/60 my-1"></div>';
+  html += allPlaylists().map(function (pl) {
+    return '<button data-plitem="' + pl.id + '" class="flex items-center gap-2.5 w-full px-3 py-2 hover:bg-white/10 text-left">' +
+      '<img src="' + pl.cover + '" alt="" class="w-7 h-7 rounded object-cover">' +
+      '<span class="truncate font-medium">' + escapeHtml(pl.name) + "</span>" +
+      (pl.songs.indexOf(songId) !== -1 ? '<img src="https://unpkg.com/lucide-static@1.44.0/icons/check.svg" alt="" class="w-4 h-4 text-green-500 ml-auto shrink-0">' : "") +
+    "</button>";
+  }).join("");
+  menu.innerHTML = html;
+  menu.addEventListener("click", function (e) {
+    var item = e.target.closest("[data-plitem]");
+    if (!item) return;
+    var plId = item.dataset.plitem;
+    if (plId === "__new") {
+      closeAddMenu();
+      openCreateModal(function (newPl) {
+        addToPlaylist(newPl.id, songId);
+        toast("Added to “" + newPl.name + "” 🎧");
+        render();
+      });
+      return;
+    }
+    var ok = addToPlaylist(plId, songId);
+    toast(ok ? "Added to playlist 🎵" : "Already in that playlist");
+    closeAddMenu(); render();
+  });
+  document.body.appendChild(menu);
+  addMenuEl = menu;
+}
+document.addEventListener("click", function (e) {
+  if (addMenuEl && !addMenuEl.contains(e.target)) closeAddMenu();
+}, { capture: true });
+
+/* ---------- EVENT DELEGATION ---------- */
+document.addEventListener("click", function (e) {
+  var btn = e.target.closest("[data-action]");
+  if (!btn) return;
+  var action = btn.dataset.action;
+  var id = btn.dataset.id;
+  switch (action) {
+    case "navigate":
+      state.view = btn.dataset.target; state.param = null;
+      state.search = ""; state.genre = null; state.langFilter = null; state.results = [];
+      render(); break;
+    case "open-playlist": renderPlaylist(id); updateNav(); renderSidebarPlaylists(); updateTrackRows(); break;
+    case "open-album": renderAlbum(id); updateNav(); updateTrackRows(); break;
+    case "open-liked": renderLiked(); updateNav(); renderSidebarPlaylists(); updateTrackRows(); break;
+    case "create-playlist": openCreateModal(); break;
+    case "add-songs": openAddSongsModal(id); break;
+    case "lang-filter":
+      state.langFilter = btn.dataset.lang || null;
+      state.genre = null; state.search = "";
+      renderSearch(); break;
+    case "genre":
+      state.view = "search"; state.search = ""; state.langFilter = null;
+      state.genre = btn.dataset.genre;
+      renderSearch();
+      setTimeout(function () {
+        state.results = SONGS.filter(function (s) { return s.genre === btn.dataset.genre; });
+        $("searchResults").innerHTML = '<h2 class="text-lg font-extrabold mb-1">' + btn.dataset.genre + ' tracks</h2>' + trackList(state.results);
+        $("searchInput").value = "";
+        updateTrackRows();
+      }, 0);
+      break;
+    case "delete-playlist": {
+      var pl = getPlaylist(id);
+      if (!pl) break;
+      openConfirmModal("Delete “" + pl.name + "”? All " + pl.songs.length + " songs will be removed from it.", function () {
+        deletePlaylistById(id);
+        toast("Playlist deleted");
+        if (state.view === "playlist" && state.param === id) { state.view = "library"; state.param = null; }
+        render();
+      });
+      break;
+    }
+    case "play-song": {
+      var song = SONG_BY_ID[Number(id)];
+      var list = qSongsFromView();
+      state.queue = list;
+      playAt(list.findIndex(function (s) { return s.id === song.id; }));
+      break;
+    }
+    case "play-related": {
+      var idx = Number(btn.dataset.idx);
+      if (!state.relatedQueue[idx]) break;
+      state.queue = state.relatedQueue;
+      playAt(idx);
+      break;
+    }
+    case "like": {
+      var sid = Number(id);
+      if (state.liked[sid]) { delete state.liked[sid]; toast("Removed from Liked Songs"); }
+      else { state.liked[sid] = true; toast("Added to Liked Songs ❤️"); }
+      saveLiked(); render();
+      break;
+    }
+    case "like-current": {
+      var song2 = curSong();
+      if (!song2) break;
+      if (state.liked[song2.id]) { delete state.liked[song2.id]; toast("Removed from Liked Songs"); }
+      else { state.liked[song2.id] = true; toast("Added to Liked Songs ❤️"); }
+      saveLiked(); updatePlayerUI(); renderSidebarPlaylists();
+      break;
+    }
+    case "add-menu": openAddMenu(btn, Number(btn.dataset.songid)); break;
+    case "remove-from-playlist":
+      removeFromPlaylist(state.param, Number(btn.dataset.songid));
+      toast("Removed from playlist");
+      render(); break;
+    case "play-playlist": {
+      var pl2 = getPlaylist(id);
+      if (!pl2) break;
+      state.queue = pl2.songs.map(function (sid) { return SONG_BY_ID[sid]; }).filter(Boolean);
+      playAt(0);
+      break;
+    }
+    case "shuffle-playlist": {
+      var pl3 = getPlaylist(id);
+      if (!pl3) break;
+      state.queue = pl3.songs.map(function (sid) { return SONG_BY_ID[sid]; }).filter(Boolean);
+      state.shuffle = true;
+      playAt(Math.floor(Math.random() * state.queue.length));
+      break;
+    }
+    case "play-album": {
+      var songs = SONGS.filter(function (s) { return s.album === id; });
+      state.queue = songs;
+      playAt(0);
+      break;
+    }
+  }
+});
+
+function qSongsFromView() {
+  if (state.view === "playlist") {
+    if (state.param === "liked") return SONGS.filter(function (s) { return isLiked(s.id); });
+    var pl = getPlaylist(state.param);
+    return pl ? pl.songs.map(function (sid) { return SONG_BY_ID[sid]; }).filter(Boolean) : SONGS;
+  }
+  if (state.view === "album") return SONGS.filter(function (s) { return s.album === state.param; });
+  if (state.view === "search") return state.results.length ? state.results : SONGS;
+  return SONGS;
+}
+
+/* ---------- PLAYER BUTTONS ---------- */
+$("btnPlay").addEventListener("click", togglePlay);
+$("btnNext").addEventListener("click", function () { nextTrack(false); });
+$("btnPrev").addEventListener("click", prevTrack);
+$("btnShuffle").addEventListener("click", function () {
+  state.shuffle = !state.shuffle;
+  updatePlayerUI(); toast(state.shuffle ? "Shuffle on" : "Shuffle off");
+});
+$("btnRepeat").addEventListener("click", function () {
+  state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off";
+  updatePlayerUI();
+  toast(state.repeat === "off" ? "Repeat off" : state.repeat === "all" ? "Repeat all" : "Repeat one");
+});
+$("btnLyrics").addEventListener("click", toggleLyrics);
+$("lyricClose").addEventListener("click", function () { lyricsOpen = false; $("lyricsPanel").classList.add("hidden"); });
+
+/* Seek */
+var seeking = false;
+var seek = $("seek");
+seek.addEventListener("pointerdown", function () { seeking = true; });
+seek.addEventListener("input", function () {
+  if (audio.duration) $("timeCur").textContent = fmt((seek.value / 1000) * audio.duration);
+});
+seek.addEventListener("pointerup", function () {
+  if (audio.duration) audio.currentTime = (seek.value / 1000) * audio.duration;
+  seeking = false;
+});
+audio.addEventListener("timeupdate", function () {
+  if (!seeking) $("timeCur").textContent = fmt(audio.currentTime);
+});
+
+/* Volume */
+var vol = $("vol");
+vol.addEventListener("input", function () {
+  audio.volume = Number(vol.value);
+  audio.muted = audio.volume === 0;
+});
+$("btnMute").addEventListener("click", function () {
+  audio.muted = !audio.muted;
+  $("volIcon").src = audio.muted
+    ? "https://unpkg.com/lucide-static@1.44.0/icons/volume-x.svg"
+    : "https://unpkg.com/lucide-static@1.44.0/icons/volume-2.svg";
+});
+
+/* Toast */
+var toastTimer;
+function toast(msg) {
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.remove("opacity-0");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.add("opacity-0"); }, 1800);
+}
+$("upgradeBtn").addEventListener("click", function () { toast("You're already on the free plan — enjoy! 🎧"); });
+
+/* Keyboard */
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") { closeAddMenu(); closeModal(); if (lyricsOpen) toggleLyrics(); return; }
+  if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "TEXTAREA") {
+    e.preventDefault(); togglePlay();
+  }
+});
+
+/* ---------- BOOT ---------- */
+try { render(); } catch (err) { showFatal(err); }
+})();
+</script>
+</body>
+</html>
